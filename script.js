@@ -36,17 +36,41 @@ if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-mot
   if (!ctx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let W, H, nodes, raf;
 
-  const N        = 150;
-  const DIST     = 142;
+  let N    = 150;
+  let DIST = 142;
   /* darker nodes so they show on the light background */
   const NAVY_RGB = [26,  31,  60];
   const GOLD_RGB = [168, 116, 32];
 
-  function resize() {
-    W = canvas.width  = canvas.offsetWidth  || window.innerWidth;
-    H = canvas.height = canvas.offsetHeight || window.innerHeight;
+function resize() {
+
+    const width  = canvas.clientWidth;
+    const height = canvas.clientHeight;
+
+    if (!width || !height) return false;
+
+    if (nodes && width === W && height === H)
+        return false;
+
+    W = canvas.width  = width;
+    H = canvas.height = height;
+
+    // Responsive network density
+    if (W <= 900) {
+        N = Math.max(25, Math.min(75,
+            Math.round(150 * W * H / (1440 * 900))
+        ));
+
+        DIST = 95;
+    } else {
+        N = 150;
+        DIST = 142;
+    }
+
     spawnNodes();
-  }
+
+    return true;
+}
 
   function spawnNodes() {
     nodes = Array.from({ length: N }, () => ({
@@ -99,8 +123,32 @@ if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-mot
     raf = requestAnimationFrame(tick);
   }
 
-  function start() { cancelAnimationFrame(raf); resize(); tick(); }
-  window.addEventListener('resize', start);
-  start();
+function start() {
+    if (!resize()) return;
+
+    cancelAnimationFrame(raf);
+    tick();
+}
+
+let resizeFrame = 0;
+
+function scheduleStart() {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(start);
+}
+
+// Observe actual canvas dimensions
+if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(scheduleStart);
+    observer.observe(canvas);
+}
+
+// Handle viewport changes
+window.addEventListener('resize', scheduleStart);
+window.addEventListener('load', scheduleStart, { once: true });
+
+// Initial rendering
+scheduleStart();
+
 })();
 
